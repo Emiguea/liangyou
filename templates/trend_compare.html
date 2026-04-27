@@ -1,0 +1,324 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="page-header">
+    <h1><i class="bi bi-graph-up me-2"></i>走势对比</h1>
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="#">分析预测</a></li>
+            <li class="breadcrumb-item active">走势对比</li>
+        </ol>
+    </nav>
+</div>
+
+<!-- 配置栏 -->
+<div class="config-bar mb-4">
+    <div class="row align-items-end">
+        <div class="col-md-4">
+            <label class="form-label">选择品种（可多选）</label>
+            <select class="form-select" id="variety-select" multiple size="5">
+                {% for variety in varieties %}
+                <option value="{{ variety.id }}" {% if loop.index <= 3 %}selected{% endif %}>
+                    {{ variety.name }}
+                </option>
+                {% endfor %}
+            </select>
+            <small class="text-muted">按住 Ctrl 键可多选</small>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">时间周期</label>
+            <select class="form-select" id="period-select">
+                <option value="7">近7天</option>
+                <option value="30" selected>近30天</option>
+                <option value="90">近90天</option>
+                <option value="365">近一年</option>
+                <option value="all">全部</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">图表类型</label>
+            <select class="form-select" id="chart-type">
+                <option value="line" selected>折线图</option>
+                <option value="area">面积图</option>
+                <option value="bar">柱状图</option>
+            </select>
+        </div>
+        <div class="col-md-4 d-flex gap-2">
+            <button type="button" class="btn btn-primary" onclick="loadCompareChart()">
+                <i class="bi bi-play-circle me-1"></i>生成图表
+            </button>
+            <button type="button" class="btn btn-outline-secondary" onclick="resetSelection()">
+                <i class="bi bi-arrow-counterclockwise me-1"></i>重置
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- 主图表 -->
+<div class="card mb-4">
+    <div class="card-header">
+        <i class="bi bi-bar-chart-line me-2"></i>价格走势对比图
+    </div>
+    <div class="card-body">
+        <div id="compare-chart" class="chart-container"></div>
+    </div>
+</div>
+
+<!-- 小倍数图 -->
+<div class="row">
+    <div class="col-md-4 mb-4">
+        <div class="card h-100">
+            <div class="card-header">
+                <i class="bi bi-graph-up me-2"></i>粳稻走势
+            </div>
+            <div class="card-body">
+                <div id="chart-jingdao" class="chart-container-sm"></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-4">
+        <div class="card h-100">
+            <div class="card-header">
+                <i class="bi bi-graph-up me-2"></i>籼稻走势
+            </div>
+            <div class="card-body">
+                <div id="chart-xiandao" class="chart-container-sm"></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-4">
+        <div class="card h-100">
+            <div class="card-header">
+                <i class="bi bi-graph-up me-2"></i>小麦走势
+            </div>
+            <div class="card-body">
+                <div id="chart-xiaomai" class="chart-container-sm"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 数据对比表格 -->
+<div class="card">
+    <div class="card-header">
+        <i class="bi bi-table me-2"></i>数据对比
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0" id="compare-table">
+                <thead class="table-light">
+                    <tr>
+                        <th>品种</th>
+                        <th>最新价格</th>
+                        <th>最高价</th>
+                        <th>最低价</th>
+                        <th>平均价</th>
+                        <th>涨跌幅</th>
+                    </tr>
+                </thead>
+                <tbody id="compare-tbody">
+                    <tr>
+                        <td colspan="6" class="text-center py-4 text-muted">请选择品种并生成图表</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    loadCompareChart();
+    loadSmallMultiples();
+});
+
+function loadCompareChart() {
+    const select = document.getElementById('variety-select');
+    const selectedOptions = Array.from(select.selectedOptions);
+    const varietyIds = selectedOptions.map(opt => opt.value);
+    const period = document.getElementById('period-select').value;
+    const chartType = document.getElementById('chart-type').value;
+    
+    if (varietyIds.length === 0) {
+        alert('请至少选择一个品种');
+        return;
+    }
+    
+    fetch(`/api/compare_multi?variety_ids=${varietyIds.join(',')}&period=${period}`)
+        .then(response => response.json())
+        .then(data => {
+            renderCompareChart(data, chartType);
+            updateCompareTable(data);
+        });
+}
+
+function renderCompareChart(data, chartType) {
+    const chart = echarts.init(document.getElementById('compare-chart'));
+    
+    const colors = ['#1e3c72', '#2a5298', '#e74c3c', '#3498db', '#2ecc71', '#f39c12', '#9b59b6'];
+    const series = [];
+    let index = 0;
+    
+    for (const name in data) {
+        const item = data[name];
+        let seriesItem = {
+            name: name,
+            data: item.prices,
+            type: chartType === 'bar' ? 'bar' : 'line',
+            smooth: true,
+            lineStyle: {
+                width: 2,
+                color: colors[index % colors.length]
+            },
+            itemStyle: {
+                color: colors[index % colors.length]
+            }
+        };
+        
+        if (chartType === 'area') {
+            seriesItem.areaStyle = {
+                opacity: 0.2,
+                color: colors[index % colors.length]
+            };
+        }
+        
+        series.push(seriesItem);
+        index++;
+    }
+    
+    // 获取所有日期
+    const firstKey = Object.keys(data)[0];
+    const dates = firstKey ? data[firstKey].dates : [];
+    
+    const option = {
+        tooltip: {
+            trigger: 'axis'
+        },
+        legend: {
+            data: Object.keys(data),
+            top: 0
+        },
+        grid: {
+            left: '3%',
+            right: '4%',
+            bottom: '3%',
+            top: 40,
+            containLabel: true
+        },
+        xAxis: {
+            type: 'category',
+            data: dates,
+            axisLabel: {
+                rotate: 45,
+                fontSize: 11
+            }
+        },
+        yAxis: {
+            type: 'value',
+            name: '价格'
+        },
+        series: series
+    };
+    
+    chart.setOption(option, true);
+    window.addEventListener('resize', () => chart.resize());
+}
+
+function updateCompareTable(data) {
+    const tbody = document.getElementById('compare-tbody');
+    let html = '';
+    
+    for (const name in data) {
+        const item = data[name];
+        const startPrice = item.prices[0];
+        const endPrice = item.prices[item.prices.length - 1];
+        const change = ((endPrice - startPrice) / startPrice * 100);
+        const changeClass = change >= 0 ? 'badge-up' : 'badge-down';
+        const changeSign = change >= 0 ? '+' : '';
+        
+        html += `
+            <tr>
+                <td><strong>${name}</strong></td>
+                <td>${endPrice.toFixed(2)}</td>
+                <td>${Math.max(...item.prices).toFixed(2)}</td>
+                <td>${Math.min(...item.prices).toFixed(2)}</td>
+                <td>${(item.prices.reduce((a, b) => a + b, 0) / item.prices.length).toFixed(2)}</td>
+                <td>
+                    <span class="badge ${changeClass}">
+                        ${changeSign}${change.toFixed(2)}%
+                    </span>
+                </td>
+            </tr>
+        `;
+    }
+    
+    tbody.innerHTML = html || '<tr><td colspan="6" class="text-center py-4 text-muted">暂无数据</td></tr>';
+}
+
+function loadSmallMultiples() {
+    // 这里简化处理，实际应该根据真实品种加载
+    const varieties = ['粳稻', '籼稻', '小麦'];
+    const chartIds = ['chart-jingdao', 'chart-xiandao', 'chart-xiaomai'];
+    
+    varieties.forEach((name, index) => {
+        const chart = echarts.init(document.getElementById(chartIds[index]));
+        
+        // 生成示例数据
+        const dates = [];
+        const prices = [];
+        const basePrice = [3.2, 3.0, 2.8][index];
+        
+        for (let i = 30; i >= 0; i--) {
+            const date = new Date();
+            date.setDate(date.getDate() - i);
+            dates.push(date.toISOString().split('T')[0]);
+            prices.push(basePrice + (Math.random() - 0.5) * 0.2);
+        }
+        
+        const option = {
+            tooltip: {
+                trigger: 'axis'
+            },
+            grid: {
+                left: '10%',
+                right: '5%',
+                bottom: '15%',
+                top: '10%'
+            },
+            xAxis: {
+                type: 'category',
+                data: dates,
+                axisLabel: {
+                    show: false
+                }
+            },
+            yAxis: {
+                type: 'value',
+                axisLabel: {
+                    fontSize: 10
+                }
+            },
+            series: [{
+                data: prices,
+                type: 'line',
+                smooth: true,
+                areaStyle: {
+                    opacity: 0.3
+                }
+            }]
+        };
+        
+        chart.setOption(option);
+        window.addEventListener('resize', () => chart.resize());
+    });
+}
+
+function resetSelection() {
+    document.getElementById('variety-select').selectedIndex = -1;
+    document.getElementById('period-select').value = '30';
+    document.getElementById('chart-type').value = 'line';
+}
+</script>
+{% endblock %}

@@ -1,0 +1,134 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="page-header">
+    <h1><i class="bi bi-box-seam me-2"></i>品种列表</h1>
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="#">品种管理</a></li>
+            <li class="breadcrumb-item active">品种列表</li>
+        </ol>
+    </nav>
+</div>
+
+<!-- 操作栏 -->
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="d-flex justify-content-between align-items-center">
+            <div class="input-group" style="max-width: 400px;">
+                <input type="text" class="form-control" placeholder="搜索品种名称..." id="search-input">
+                <button class="btn btn-primary" type="button" onclick="searchVariety()">
+                    <i class="bi bi-search"></i>
+                </button>
+            </div>
+            <div class="d-flex gap-2">
+                <a href="{{ url_for('variety_import') }}" class="btn btn-outline-primary">
+                    <i class="bi bi-upload me-1"></i>批量导入
+                </a>
+                <a href="{{ url_for('add_grain_oil') }}" class="btn btn-primary">
+                    <i class="bi bi-plus-circle me-1"></i>添加品种
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 品种列表 -->
+<div class="row">
+    {% if varieties %}
+        {% for variety in varieties %}
+        <div class="col-md-4 mb-4 variety-card" data-name="{{ variety.name }}">
+            <div class="card h-100">
+                <div class="card-header">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h6 class="mb-0">
+                            <i class="bi bi-box me-2"></i>{{ variety.name }}
+                        </h6>
+                        <span class="badge bg-secondary">{{ variety.unit }}</span>
+                    </div>
+                </div>
+                <div class="card-body">
+                    {% if variety.description %}
+                    <p class="text-muted mb-3">{{ variety.description }}</p>
+                    {% else %}
+                    <p class="text-muted mb-3"><em>暂无描述</em></p>
+                    {% endif %}
+                    
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div class="text-center">
+                            <div class="stat-value" style="font-size: 20px;">{{ variety.prices.count() }}</div>
+                            <div class="stat-label">价格记录</div>
+                        </div>
+                        {% set latest_price = variety.prices.order_by(PriceRecord.price_date.desc()).first() %}
+                        {% if latest_price %}
+                        <div class="text-center">
+                            <div class="stat-value" style="font-size: 20px; color: #1e3c72;">{{ latest_price.price }}</div>
+                            <div class="stat-label">最新价格</div>
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="d-grid gap-2">
+                        <a href="{{ url_for('price_forecast') }}?variety_id={{ variety.id }}" class="btn btn-primary btn-sm">
+                            <i class="bi bi-bar-chart-line me-1"></i>分析预测
+                        </a>
+                        <div class="btn-group">
+                            <a href="{{ url_for('grain_oil_detail', id=variety.id) }}" class="btn btn-outline-secondary btn-sm">
+                                <i class="bi bi-eye me-1"></i>详情
+                            </a>
+                            <a href="{{ url_for('edit_grain_oil', id=variety.id) }}" class="btn btn-outline-warning btn-sm">
+                                <i class="bi bi-pencil me-1"></i>编辑
+                            </a>
+                            <form action="{{ url_for('delete_grain_oil', id=variety.id) }}" method="post" style="display:inline;" onsubmit="return confirm('确定要删除该品种及其所有价格记录吗？');">
+                                <button type="submit" class="btn btn-outline-danger btn-sm">
+                                    <i class="bi bi-trash me-1"></i>删除
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-body text-center py-5">
+                <i class="bi bi-inbox" style="font-size: 48px; color: #ccc;"></i>
+                <h4 class="mt-3 mb-2">暂无粮油品种</h4>
+                <p class="text-muted mb-4">添加您的第一个粮油品种开始使用系统</p>
+                <div class="d-flex justify-content-center gap-3">
+                    <a href="{{ url_for('add_grain_oil') }}" class="btn btn-primary">
+                        <i class="bi bi-plus-circle me-1"></i>添加品种
+                    </a>
+                    <a href="{{ url_for('variety_import') }}" class="btn btn-outline-primary">
+                        <i class="bi bi-upload me-1"></i>批量导入
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function searchVariety() {
+    const searchTerm = document.getElementById('search-input').value.toLowerCase();
+    const cards = document.querySelectorAll('.variety-card');
+    
+    cards.forEach(card => {
+        const name = card.getAttribute('data-name').toLowerCase();
+        if (name.includes(searchTerm)) {
+            card.style.display = '';
+        } else {
+            card.style.display = 'none';
+        }
+    });
+}
+
+// 实时搜索
+document.getElementById('search-input').addEventListener('input', searchVariety);
+</script>
+{% endblock %}

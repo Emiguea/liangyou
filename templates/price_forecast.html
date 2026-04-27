@@ -1,0 +1,598 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="page-header">
+    <h1><i class="bi bi-crystal-ball me-2"></i>趋势预测</h1>
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="#">分析预测</a></li>
+            <li class="breadcrumb-item active">趋势预测</li>
+        </ol>
+    </nav>
+</div>
+
+<!-- 顶部配置栏 -->
+<div class="config-bar mb-4">
+    <div class="row align-items-end">
+        <div class="col-md-3">
+            <label class="form-label">选择品种</label>
+            <select class="form-select" id="variety-select">
+                <option value="">请选择品种</option>
+                {% for variety in varieties %}
+                <option value="{{ variety.id }}" {% if selected_id == variety.id %}selected{% endif %}>
+                    {{ variety.name }} ({{ variety.unit }})
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">历史周期</label>
+            <select class="form-select" id="period-select">
+                <option value="30">近30天</option>
+                <option value="90" selected>近90天</option>
+                <option value="180">近180天</option>
+                <option value="365">近一年</option>
+                <option value="all">全部数据</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">预测天数</label>
+            <select class="form-select" id="forecast-days">
+                <option value="7">7天</option>
+                <option value="14" selected>14天</option>
+                <option value="30">30天</option>
+                <option value="60">60天</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label">置信区间</label>
+            <select class="form-select" id="confidence-level">
+                <option value="1.28">80%</option>
+                <option value="1.645">90%</option>
+                <option value="1.96" selected>95%</option>
+                <option value="2.576">99%</option>
+            </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="button" class="btn btn-primary" onclick="runForecast()">
+                <i class="bi bi-play-circle me-1"></i>开始预测
+            </button>
+            <button type="button" class="btn btn-outline-secondary" onclick="resetForecast()">
+                <i class="bi bi-arrow-counterclockwise me-1"></i>重置
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- 主图表区域 -->
+<div class="card mb-4" id="forecast-card" style="display: none;">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-graph-up me-2"></i>价格趋势预测图</span>
+        <div id="model-info" class="small text-muted"></div>
+    </div>
+    <div class="card-body">
+        <div id="forecast-chart" class="chart-container"></div>
+    </div>
+</div>
+
+<!-- 预测结果统计 -->
+<div class="row mb-4" id="forecast-stats" style="display: none;">
+    <div class="col-md-3">
+        <div class="stat-card blue">
+            <div class="stat-icon">
+                <i class="bi bi-graph-up"></i>
+            </div>
+            <div class="stat-value" id="stat-current-price">-</div>
+            <div class="stat-label">当前价格</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card green">
+            <div class="stat-icon">
+                <i class="bi bi-crystal-ball"></i>
+            </div>
+            <div class="stat-value" id="stat-forecast-price">-</div>
+            <div class="stat-label">预测价格</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card" id="stat-change-card">
+            <div class="stat-icon" id="stat-change-icon">
+                <i class="bi bi-arrow-right"></i>
+            </div>
+            <div class="stat-value" id="stat-change">-</div>
+            <div class="stat-label">预测变化</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card orange">
+            <div class="stat-icon">
+                <i class="bi bi-percent"></i>
+            </div>
+            <div class="stat-value" id="stat-confidence">-</div>
+            <div class="stat-label">置信区间</div>
+        </div>
+    </div>
+</div>
+
+<!-- 预测详情表格 -->
+<div class="card mb-4" id="forecast-details" style="display: none;">
+    <div class="card-header">
+        <i class="bi bi-table me-2"></i>预测详情
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive" style="max-height: 300px; overflow-y: auto;">
+            <table class="table table-hover mb-0">
+                <thead class="table-light sticky-top">
+                    <tr>
+                        <th>预测日期</th>
+                        <th>预测价格</th>
+                        <th>下限</th>
+                        <th>上限</th>
+                        <th>区间范围</th>
+                    </tr>
+                </thead>
+                <tbody id="forecast-tbody">
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- 小倍数图 - 多品种对比 -->
+<div class="row mb-4" id="small-multiples" style="display: none;">
+    <div class="col-md-12">
+        <h5 class="mb-3"><i class="bi bi-bar-chart me-2"></i>主要品种同期预测对比</h5>
+    </div>
+    <div class="col-md-4 mb-4">
+        <div class="card h-100">
+            <div class="card-header">
+                <i class="bi bi-circle-fill me-2" style="color: #1e3c72;"></i>粳稻
+            </div>
+            <div class="card-body">
+                <div id="mini-chart-1" class="chart-container-sm"></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-4">
+        <div class="card h-100">
+            <div class="card-header">
+                <i class="bi bi-circle-fill me-2" style="color: #2a5298;"></i>籼稻
+            </div>
+            <div class="card-body">
+                <div id="mini-chart-2" class="chart-container-sm"></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 mb-4">
+        <div class="card h-100">
+            <div class="card-header">
+                <i class="bi bi-circle-fill me-2" style="color: #e74c3c;"></i>小麦
+            </div>
+            <div class="card-body">
+                <div id="mini-chart-3" class="chart-container-sm"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 底部固定栏 - 预警阈值设置 -->
+<div class="bottom-fixed" id="bottom-settings" style="display: none;">
+    <div class="row align-items-center">
+        <div class="col-md-6">
+            <div class="d-flex align-items-center gap-4">
+                <div>
+                    <label class="form-label mb-1">预警阈值</label>
+                    <div class="d-flex align-items-center gap-2">
+                        <input type="range" class="form-range" id="threshold-range" min="1" max="30" value="5" style="width: 200px;">
+                        <span class="badge bg-primary" id="threshold-value">±5%</span>
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label mb-1">置信度</label>
+                    <select class="form-select form-select-sm" id="bottom-confidence" style="width: 100px;">
+                        <option value="1.28">80%</option>
+                        <option value="1.645">90%</option>
+                        <option value="1.96" selected>95%</option>
+                        <option value="2.576">99%</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="d-flex align-items-center justify-content-end gap-3">
+                <div class="text-end">
+                    <div class="small text-muted">最近预警记录</div>
+                    <div id="recent-alert" class="small">-</div>
+                </div>
+                <a href="{{ url_for('price_anomaly') }}" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-arrow-right me-1"></i>查看全部
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 初始提示 -->
+<div class="card" id="initial-hint">
+    <div class="card-body text-center py-5">
+        <i class="bi bi-crystal-ball" style="font-size: 64px; color: #ccc;"></i>
+        <h4 class="mt-4 mb-2">开始价格趋势预测</h4>
+        <p class="text-muted mb-4">选择品种、历史周期和预测天数，点击"开始预测"按钮</p>
+        <div class="d-flex justify-content-center gap-3">
+            <div class="text-center">
+                <div class="stat-icon blue" style="width: 60px; height: 60px; margin: 0 auto;">
+                    <i class="bi bi-box-seam" style="font-size: 28px;"></i>
+                </div>
+                <div class="small text-muted mt-2">选择品种</div>
+            </div>
+            <div class="text-center">
+                <div class="stat-icon green" style="width: 60px; height: 60px; margin: 0 auto;">
+                    <i class="bi bi-calendar-range" style="font-size: 28px;"></i>
+                </div>
+                <div class="small text-muted mt-2">设置周期</div>
+            </div>
+            <div class="text-center">
+                <div class="stat-icon orange" style="width: 60px; height: 60px; margin: 0 auto;">
+                    <i class="bi bi-crystal-ball" style="font-size: 28px;"></i>
+                </div>
+                <div class="small text-muted mt-2">获取预测</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// 初始化时检查是否有选中的品种
+document.addEventListener('DOMContentLoaded', function() {
+    const selectedId = document.getElementById('variety-select').value;
+    if (selectedId) {
+        runForecast();
+    }
+    
+    // 阈值滑块事件
+    document.getElementById('threshold-range').addEventListener('input', function(e) {
+        document.getElementById('threshold-value').textContent = `±${e.target.value}%`;
+    });
+});
+
+function runForecast() {
+    const varietyId = document.getElementById('variety-select').value;
+    const period = document.getElementById('period-select').value;
+    const forecastDays = document.getElementById('forecast-days').value;
+    const confidenceLevel = document.getElementById('confidence-level').value;
+    
+    if (!varietyId) {
+        alert('请先选择一个品种');
+        return;
+    }
+    
+    // 显示加载状态
+    const initialHint = document.getElementById('initial-hint');
+    if (initialHint) {
+        initialHint.style.display = 'none';
+    }
+    
+    // 调用预测 API
+    fetch(`/api/forecast_detailed?variety_id=${varietyId}&period=${period}&forecast_days=${forecastDays}&confidence=${confidenceLevel}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.error) {
+                alert(data.error);
+                return;
+            }
+            renderForecast(data);
+        });
+}
+
+function renderForecast(data) {
+    // 显示所有预测相关区域
+    document.getElementById('forecast-card').style.display = 'block';
+    document.getElementById('forecast-stats').style.display = 'flex';
+    document.getElementById('forecast-details').style.display = 'block';
+    document.getElementById('small-multiples').style.display = 'flex';
+    document.getElementById('bottom-settings').style.display = 'block';
+    
+    // 渲染主图表
+    renderMainChart(data);
+    
+    // 更新统计信息
+    updateStats(data);
+    
+    // 更新详情表格
+    updateDetailsTable(data);
+    
+    // 渲染小倍数图
+    renderSmallMultiples(data);
+    
+    // 更新模型信息
+    document.getElementById('model-info').innerHTML = 
+        `模型拟合度: ${(data.model_evaluation.train_score * 100).toFixed(1)}% | 
+         测试集: ${(data.model_evaluation.test_score * 100).toFixed(1)}%`;
+}
+
+function renderMainChart(data) {
+    const chart = echarts.init(document.getElementById('forecast-chart'));
+    
+    const historicalDates = data.historical_data.dates;
+    const historicalPrices = data.historical_data.prices;
+    
+    const predictionDates = data.prediction_chart.dates;
+    const predictionPrices = data.prediction_chart.prices;
+    const lowerBounds = data.prediction_chart.lower_bounds;
+    const upperBounds = data.prediction_chart.upper_bounds;
+    
+    // 合并所有日期用于 x 轴
+    const allDates = [...historicalDates];
+    const predictionStartIndex = historicalDates.length;
+    
+    predictionDates.slice(1).forEach(date => {
+        if (!allDates.includes(date)) {
+            allDates.push(date);
+        }
+    });
+    
+    // 准备系列数据
+    const historicalSeries = historicalPrices.map((price, index) => [historicalDates[index], price]);
+    const predictionSeries = predictionPrices.map((price, index) => [predictionDates[index], price]);
+    const lowerSeries = lowerBounds.map((price, index) => [predictionDates[index], price]);
+    const upperSeries = upperBounds.map((price, index) => [predictionDates[index], price]);
+    
+    const option = {
+        tooltip: {
+            trigger: 'axis',
+            axisPointer: {
+                type: 'cross'
+            }
+        },
+        legend: {
+            data: ['历史价格', '预测价格', '预测区间'],
+            top: 0
+        },
+        grid: {
+            left: '3%',
+            right: '4%',
+            bottom: '3%',
+            top: 40,
+            containLabel: true
+        },
+        xAxis: {
+            type: 'category',
+            boundaryGap: false,
+            axisLabel: {
+                rotate: 45,
+                fontSize: 11
+            },
+            splitLine: {
+                show: false
+            }
+        },
+        yAxis: {
+            type: 'value',
+            name: '价格',
+            splitLine: {
+                lineStyle: {
+                    type: 'dashed'
+                }
+            }
+        },
+        visualMap: {
+            show: false,
+            pieces: [
+                {
+                    lte: predictionStartIndex - 1,
+                    color: '#1e3c72'
+                },
+                {
+                    gt: predictionStartIndex - 1,
+                    color: '#2ecc71'
+                }
+            ]
+        },
+        series: [
+            {
+                name: '历史价格',
+                type: 'line',
+                data: historicalSeries,
+                smooth: true,
+                lineStyle: {
+                    width: 3,
+                    color: '#1e3c72'
+                },
+                itemStyle: {
+                    color: '#1e3c72'
+                },
+                symbol: 'circle',
+                symbolSize: 6
+            },
+            {
+                name: '预测价格',
+                type: 'line',
+                data: predictionSeries,
+                smooth: true,
+                lineStyle: {
+                    width: 3,
+                    color: '#2ecc71',
+                    type: 'dashed'
+                },
+                itemStyle: {
+                    color: '#2ecc71'
+                },
+                symbol: 'diamond',
+                symbolSize: 6
+            },
+            {
+                name: '预测区间',
+                type: 'line',
+                data: upperSeries,
+                lineStyle: {
+                    opacity: 0
+                },
+                stack: 'confidence',
+                symbol: 'none'
+            },
+            {
+                name: '预测区间',
+                type: 'line',
+                data: lowerSeries,
+                lineStyle: {
+                    opacity: 0
+                },
+                areaStyle: {
+                    color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                        { offset: 0, color: 'rgba(46, 204, 113, 0.4)' },
+                        { offset: 1, color: 'rgba(46, 204, 113, 0.1)' }
+                    ])
+                },
+                stack: 'confidence',
+                symbol: 'none'
+            }
+        ]
+    };
+    
+    chart.setOption(option, true);
+    window.addEventListener('resize', () => chart.resize());
+}
+
+function updateStats(data) {
+    const currentPrice = data.historical_data.prices[data.historical_data.prices.length - 1];
+    const lastPrediction = data.predictions[data.predictions.length - 1];
+    const forecastPrice = lastPrediction.predicted_price;
+    const change = ((forecastPrice - currentPrice) / currentPrice * 100);
+    
+    document.getElementById('stat-current-price').textContent = currentPrice.toFixed(2);
+    document.getElementById('stat-forecast-price').textContent = forecastPrice.toFixed(2);
+    
+    const changeStat = document.getElementById('stat-change');
+    const changeCard = document.getElementById('stat-change-card');
+    const changeIcon = document.getElementById('stat-change-icon');
+    
+    if (change >= 0) {
+        changeStat.textContent = `+${change.toFixed(2)}%`;
+        changeStat.style.color = '#388e3c';
+        changeCard.className = 'stat-card green';
+        changeIcon.innerHTML = '<i class="bi bi-arrow-up"></i>';
+    } else {
+        changeStat.textContent = `${change.toFixed(2)}%`;
+        changeStat.style.color = '#d32f2f';
+        changeCard.className = 'stat-card red';
+        changeIcon.innerHTML = '<i class="bi bi-arrow-down"></i>';
+    }
+    
+    document.getElementById('stat-confidence').textContent = 
+        `[${lastPrediction.lower_bound.toFixed(2)}, ${lastPrediction.upper_bound.toFixed(2)}]`;
+}
+
+function updateDetailsTable(data) {
+    const tbody = document.getElementById('forecast-tbody');
+    let html = '';
+    
+    data.predictions.forEach((pred, index) => {
+        const range = pred.upper_bound - pred.lower_bound;
+        html += `
+            <tr>
+                <td><strong>${pred.prediction_date}</strong></td>
+                <td class="text-primary fw-bold">${pred.predicted_price.toFixed(2)}</td>
+                <td class="text-muted">${pred.lower_bound.toFixed(2)}</td>
+                <td class="text-muted">${pred.upper_bound.toFixed(2)}</td>
+                <td><span class="badge bg-info">±${(range/2).toFixed(2)}</span></td>
+            </tr>
+        `;
+    });
+    
+    tbody.innerHTML = html;
+}
+
+function renderSmallMultiples(data) {
+    // 这里简化处理，实际应该根据真实品种数据
+    const chartIds = ['mini-chart-1', 'mini-chart-2', 'mini-chart-3'];
+    const baseColors = ['#1e3c72', '#2a5298', '#e74c3c'];
+    
+    chartIds.forEach((chartId, index) => {
+        const chart = echarts.init(document.getElementById(chartId));
+        
+        // 生成示例数据
+        const historicalDates = data.historical_data.dates;
+        const basePrice = [3.2, 3.0, 2.8][index];
+        const historicalPrices = historicalDates.map(() => basePrice + (Math.random() - 0.5) * 0.3);
+        
+        const forecastDays = data.predictions.length;
+        const predictionDates = data.predictions.map(p => p.prediction_date);
+        const predictionPrices = predictionDates.map((_, i) => basePrice + (Math.random() - 0.5) * 0.2);
+        
+        const allDates = [...historicalDates, ...predictionDates.slice(1)];
+        
+        const option = {
+            tooltip: {
+                trigger: 'axis'
+            },
+            grid: {
+                left: '15%',
+                right: '5%',
+                bottom: '20%',
+                top: '10%'
+            },
+            xAxis: {
+                type: 'category',
+                data: allDates,
+                axisLabel: {
+                    show: false
+                }
+            },
+            yAxis: {
+                type: 'value',
+                axisLabel: {
+                    fontSize: 10
+                }
+            },
+            series: [
+                {
+                    type: 'line',
+                    data: historicalPrices.map((p, i) => [historicalDates[i], p]),
+                    smooth: true,
+                    lineStyle: {
+                        width: 2,
+                        color: baseColors[index]
+                    },
+                    symbol: 'none'
+                },
+                {
+                    type: 'line',
+                    data: predictionPrices.map((p, i) => [predictionDates[i], p]),
+                    smooth: true,
+                    lineStyle: {
+                        width: 2,
+                        color: '#2ecc71',
+                        type: 'dashed'
+                    },
+                    symbol: 'none',
+                    areaStyle: {
+                        opacity: 0.2,
+                        color: '#2ecc71'
+                    }
+                }
+            ]
+        };
+        
+        chart.setOption(option);
+        window.addEventListener('resize', () => chart.resize());
+    });
+}
+
+function resetForecast() {
+    document.getElementById('variety-select').value = '';
+    document.getElementById('period-select').value = '90';
+    document.getElementById('forecast-days').value = '14';
+    document.getElementById('confidence-level').value = '1.96';
+    
+    document.getElementById('initial-hint').style.display = 'block';
+    document.getElementById('forecast-card').style.display = 'none';
+    document.getElementById('forecast-stats').style.display = 'none';
+    document.getElementById('forecast-details').style.display = 'none';
+    document.getElementById('small-multiples').style.display = 'none';
+    document.getElementById('bottom-settings').style.display = 'none';
+}
+</script>
+{% endblock %}
