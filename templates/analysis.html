@@ -1,0 +1,542 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-12">
+        <h2>{{ grain_oil.name }} - 价格分析与预测</h2>
+        <p class="text-muted">单位：{{ grain_oil.unit }}</p>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('grain_oil_detail', id=grain_oil.id) }}" class="btn btn-secondary">返回详情</a>
+            <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">返回列表</a>
+        </div>
+    </div>
+</div>
+
+<!-- 异常波动预警 -->
+<div id="anomaly-alert" class="row mb-4" style="display: none;">
+    <div class="col-md-12">
+        <div id="alert-content"></div>
+    </div>
+</div>
+
+<!-- 价格走势图 -->
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">价格走势图</h5>
+            </div>
+            <div class="card-body">
+                <div id="price-chart" class="chart-container"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 多周期价格对比 -->
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">多周期价格对比</h5>
+            </div>
+            <div class="card-body">
+                <div id="comparison-stats"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 价格预测 -->
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">价格趋势预测</h5>
+            </div>
+            <div class="card-body">
+                <div id="prediction-info" class="mb-4"></div>
+                <div id="prediction-chart" class="chart-container"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 异常波动检测 -->
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">异常波动检测</h5>
+            </div>
+            <div class="card-body">
+                <div id="anomaly-stats"></div>
+                <div id="anomaly-list"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const grainOilId = {{ grain_oil.id }};
+    
+    // 加载价格走势图
+    loadPriceChart();
+    
+    // 加载多周期价格对比
+    loadComparisonData();
+    
+    // 加载价格预测
+    loadPredictionData();
+    
+    // 加载异常检测
+    loadAnomalyData();
+    
+    function loadPriceChart() {
+        fetch(`/api/price_data/${grainOilId}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.dates && data.dates.length > 0) {
+                    renderPriceChart(data);
+                } else {
+                    document.getElementById('price-chart').innerHTML = '<p class="text-center text-muted mt-5">暂无价格数据</p>';
+                }
+            });
+    }
+    
+    function renderPriceChart(data) {
+        const chart = echarts.init(document.getElementById('price-chart'));
+        
+        const option = {
+            title: {
+                text: `${data.grain_oil_name} 价格走势`,
+                left: 'center'
+            },
+            tooltip: {
+                trigger: 'axis',
+                formatter: '{b}<br/>价格: {c}'
+            },
+            grid: {
+                left: '3%',
+                right: '4%',
+                bottom: '3%',
+                containLabel: true
+            },
+            xAxis: {
+                type: 'category',
+                data: data.dates,
+                axisLabel: {
+                    rotate: 45
+                }
+            },
+            yAxis: {
+                type: 'value',
+                name: '价格'
+            },
+            series: [{
+                data: data.prices,
+                type: 'line',
+                smooth: true,
+                areaStyle: {
+                    opacity: 0.3
+                },
+                lineStyle: {
+                    width: 2,
+                    color: '#007bff'
+                },
+                itemStyle: {
+                    color: '#007bff'
+                }
+            }]
+        };
+        
+        chart.setOption(option);
+        window.addEventListener('resize', () => chart.resize());
+    }
+    
+    function loadComparisonData() {
+        fetch(`/api/compare/${grainOilId}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    document.getElementById('comparison-stats').innerHTML = 
+                        `<div class="alert alert-info">${data.error}</div>`;
+                    return;
+                }
+                renderComparisonStats(data);
+            });
+    }
+    
+    function renderComparisonStats(data) {
+        let html = '<div class="row">';
+        
+        // 当前价格
+        html += `
+            <div class="col-md-3 mb-3">
+                <div class="card stat-card">
+                    <div class="stat-value">${data.current_price.toFixed(2)}</div>
+                    <div class="stat-label">当前价格 (${data.current_date})</div>
+                </div>
+            </div>
+        `;
+        
+        // 日对比
+        if (data.prev_day_price !== undefined) {
+            const changeClass = data.prev_day_change >= 0 ? 'text-success' : 'text-danger';
+            const changeIcon = data.prev_day_change >= 0 ? '↑' : '↓';
+            html += `
+                <div class="col-md-3 mb-3">
+                    <div class="card stat-card">
+                        <div class="stat-value ${changeClass}">${changeIcon} ${data.prev_day_change_pct.toFixed(2)}%</div>
+                        <div class="stat-label">较前一日</div>
+                        <small class="text-muted">前一日价格: ${data.prev_day_price.toFixed(2)}</small>
+                    </div>
+                </div>
+            `;
+        }
+        
+        // 周对比
+        if (data.week_ago_price !== undefined) {
+            const changeClass = data.week_change >= 0 ? 'text-success' : 'text-danger';
+            const changeIcon = data.week_change >= 0 ? '↑' : '↓';
+            html += `
+                <div class="col-md-3 mb-3">
+                    <div class="card stat-card">
+                        <div class="stat-value ${changeClass}">${changeIcon} ${data.week_change_pct.toFixed(2)}%</div>
+                        <div class="stat-label">较一周前</div>
+                        <small class="text-muted">一周前价格: ${data.week_ago_price.toFixed(2)}</small>
+                    </div>
+                </div>
+            `;
+        }
+        
+        // 月对比
+        if (data.month_ago_price !== undefined) {
+            const changeClass = data.month_change >= 0 ? 'text-success' : 'text-danger';
+            const changeIcon = data.month_change >= 0 ? '↑' : '↓';
+            html += `
+                <div class="col-md-3 mb-3">
+                    <div class="card stat-card">
+                        <div class="stat-value ${changeClass}">${changeIcon} ${data.month_change_pct.toFixed(2)}%</div>
+                        <div class="stat-label">较一月前</div>
+                        <small class="text-muted">一月前价格: ${data.month_ago_price.toFixed(2)}</small>
+                    </div>
+                </div>
+            `;
+        }
+        
+        html += '</div>';
+        
+        // 统计数据
+        html += `
+            <div class="row mt-4">
+                <div class="col-md-3 mb-3">
+                    <div class="card stat-card">
+                        <div class="stat-value text-danger">${data.max_price.toFixed(2)}</div>
+                        <div class="stat-label">历史最高价</div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <div class="card stat-card">
+                        <div class="stat-value text-success">${data.min_price.toFixed(2)}</div>
+                        <div class="stat-label">历史最低价</div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <div class="card stat-card">
+                        <div class="stat-value text-primary">${data.avg_price.toFixed(2)}</div>
+                        <div class="stat-label">平均价格</div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <div class="card stat-card">
+                        <div class="stat-value text-info">${data.std_price.toFixed(2)}</div>
+                        <div class="stat-label">价格标准差</div>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        document.getElementById('comparison-stats').innerHTML = html;
+    }
+    
+    function loadPredictionData() {
+        fetch(`/api/prediction/${grainOilId}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    document.getElementById('prediction-info').innerHTML = 
+                        `<div class="alert alert-info">${data.error}</div>`;
+                    document.getElementById('prediction-chart').innerHTML = '<p class="text-center text-muted mt-5">数据不足，无法进行预测</p>';
+                    return;
+                }
+                renderPredictionInfo(data);
+                renderPredictionChart(data);
+            });
+    }
+    
+    function renderPredictionInfo(data) {
+        let html = `
+            <div class="alert alert-info">
+                <strong>模型评估：</strong>训练集拟合度: ${(data.model_evaluation.train_score * 100).toFixed(2)}%, 
+                测试集拟合度: ${(data.model_evaluation.test_score * 100).toFixed(2)}%
+                <br>
+                <small>拟合度越接近100%，预测效果越好</small>
+            </div>
+            
+            <h6>未来价格预测：</h6>
+            <div class="row">
+        `;
+        
+        data.predictions.forEach(pred => {
+            html += `
+                <div class="col-md-4 mb-3">
+                    <div class="card">
+                        <div class="card-body text-center">
+                            <h6 class="card-title">${pred.days_ahead}天后 (${pred.prediction_date})</h6>
+                            <p class="card-text">
+                                <strong>预测价格：</strong>${pred.predicted_price.toFixed(2)}<br>
+                                <strong>预测区间：</strong>${pred.lower_bound.toFixed(2)} ~ ${pred.upper_bound.toFixed(2)}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            `;
+        });
+        
+        html += '</div>';
+        
+        document.getElementById('prediction-info').innerHTML = html;
+    }
+    
+    function renderPredictionChart(data) {
+        const chart = echarts.init(document.getElementById('prediction-chart'));
+        
+        const historicalData = data.historical_data.prices.map((price, index) => ({
+            value: [data.historical_data.dates[index], price]
+        }));
+        
+        const predictionData = data.prediction_chart.prices.map((price, index) => ({
+            value: [data.prediction_chart.dates[index], price]
+        }));
+        
+        const lowerBoundData = data.prediction_chart.lower_bounds.map((price, index) => ({
+            value: [data.prediction_chart.dates[index], price]
+        }));
+        
+        const upperBoundData = data.prediction_chart.upper_bounds.map((price, index) => ({
+            value: [data.prediction_chart.dates[index], price]
+        }));
+        
+        const option = {
+            title: {
+                text: '价格趋势预测图',
+                left: 'center'
+            },
+            tooltip: {
+                trigger: 'axis'
+            },
+            legend: {
+                data: ['历史价格', '预测价格', '预测区间'],
+                top: 30
+            },
+            grid: {
+                left: '3%',
+                right: '4%',
+                bottom: '3%',
+                top: 80,
+                containLabel: true
+            },
+            xAxis: {
+                type: 'category',
+                boundaryGap: false
+            },
+            yAxis: {
+                type: 'value',
+                name: '价格'
+            },
+            series: [
+                {
+                    name: '历史价格',
+                    type: 'line',
+                    data: historicalData,
+                    lineStyle: {
+                        color: '#007bff'
+                    },
+                    itemStyle: {
+                        color: '#007bff'
+                    }
+                },
+                {
+                    name: '预测价格',
+                    type: 'line',
+                    data: predictionData,
+                    lineStyle: {
+                        color: '#28a745',
+                        type: 'dashed'
+                    },
+                    itemStyle: {
+                        color: '#28a745'
+                    }
+                },
+                {
+                    name: '预测区间',
+                    type: 'line',
+                    data: upperBoundData,
+                    lineStyle: {
+                        opacity: 0
+                    },
+                    stack: 'confidence-band',
+                    symbol: 'none'
+                },
+                {
+                    name: '预测区间',
+                    type: 'line',
+                    data: lowerBoundData,
+                    lineStyle: {
+                        opacity: 0
+                    },
+                    areaStyle: {
+                        color: 'rgba(40, 167, 69, 0.2)'
+                    },
+                    stack: 'confidence-band',
+                    symbol: 'none'
+                }
+            ]
+        };
+        
+        chart.setOption(option);
+        window.addEventListener('resize', () => chart.resize());
+    }
+    
+    function loadAnomalyData() {
+        fetch(`/api/anomaly/${grainOilId}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    document.getElementById('anomaly-stats').innerHTML = 
+                        `<div class="alert alert-info">${data.error}</div>`;
+                    return;
+                }
+                renderAnomalyAlert(data);
+                renderAnomalyStats(data);
+                renderAnomalyList(data);
+            });
+    }
+    
+    function renderAnomalyAlert(data) {
+        const alertDiv = document.getElementById('anomaly-alert');
+        const alertContent = document.getElementById('alert-content');
+        
+        if (data.current_status.is_anomaly) {
+            const alertClass = data.current_status.anomaly_type === '异常上涨' ? 'anomaly-danger' : 'anomaly-warning';
+            
+            alertContent.innerHTML = `
+                <div class="${alertClass}">
+                    <h5><strong>⚠️ 异常波动预警</strong></h5>
+                    <p>
+                        <strong>检测到 ${data.current_status.latest_date} 的价格出现${data.current_status.anomaly_type}！</strong><br>
+                        当前价格：${data.current_status.latest_price.toFixed(2)}<br>
+                        价格变化率：${data.current_status.latest_change_pct.toFixed(2)}%<br>
+                        检测阈值：±${data.statistics.threshold_pct.toFixed(2)}%
+                    </p>
+                </div>
+            `;
+            
+            alertDiv.style.display = 'block';
+        }
+    }
+    
+    function renderAnomalyStats(data) {
+        let html = `
+            <div class="row">
+                <div class="col-md-3 mb-3">
+                    <div class="card stat-card">
+                        <div class="stat-value ${data.current_status.is_anomaly ? 'text-danger' : 'text-success'}">
+                            ${data.current_status.is_anomaly ? '异常' : '正常'}
+                        </div>
+                        <div class="stat-label">当前状态</div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <div class="card stat-card">
+                        <div class="stat-value">${data.statistics.total_anomalies}</div>
+                        <div class="stat-label">历史异常次数</div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <div class="card stat-card">
+                        <div class="stat-value">${data.statistics.mean_change_pct.toFixed(2)}%</div>
+                        <div class="stat-label">平均价格变化率</div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <div class="card stat-card">
+                        <div class="stat-value">±${data.statistics.threshold_pct.toFixed(2)}%</div>
+                        <div class="stat-label">异常检测阈值</div>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        document.getElementById('anomaly-stats').innerHTML = html;
+    }
+    
+    function renderAnomalyList(data) {
+        if (data.anomalies.length === 0) {
+            document.getElementById('anomaly-list').innerHTML = 
+                '<p class="text-center text-muted mt-3">暂无历史异常波动记录</p>';
+            return;
+        }
+        
+        let html = `
+            <h6 class="mt-4">历史异常波动记录：</h6>
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>日期</th>
+                            <th>价格</th>
+                            <th>前一日价格</th>
+                            <th>变化率</th>
+                            <th>异常类型</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+        `;
+        
+        data.anomalies.forEach(anomaly => {
+            const anomalyType = anomaly.is_above_threshold ? '异常上涨' : '异常下跌';
+            const changeClass = anomaly.is_above_threshold ? 'text-success' : 'text-danger';
+            const rowClass = anomaly.is_above_threshold ? 'table-success' : 'table-warning';
+            
+            html += `
+                <tr class="${rowClass}">
+                    <td>${anomaly.date}</td>
+                    <td>${anomaly.price.toFixed(2)}</td>
+                    <td>${anomaly.prev_price.toFixed(2)}</td>
+                    <td class="${changeClass}"><strong>${anomaly.change_pct.toFixed(2)}%</strong></td>
+                    <td>${anomalyType}</td>
+                </tr>
+            `;
+        });
+        
+        html += `
+                    </tbody>
+                </table>
+            </div>
+        `;
+        
+        document.getElementById('anomaly-list').innerHTML = html;
+    }
+});
+</script>
+{% endblock %}

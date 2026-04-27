@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-12">
+        <h2>粮油品种列表</h2>
+        <p class="text-muted">管理所有粮油品种及其价格数据</p>
+    </div>
+</div>
+
+{% if grain_oils %}
+<div class="row">
+    {% for grain_oil in grain_oils %}
+    <div class="col-md-6 mb-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">{{ grain_oil.name }}</h5>
+            </div>
+            <div class="card-body">
+                <p><strong>单位：</strong>{{ grain_oil.unit }}</p>
+                {% if grain_oil.description %}
+                <p><strong>描述：</strong>{{ grain_oil.description }}</p>
+                {% endif %}
+                <p><strong>价格记录数：</strong>{{ grain_oil.prices.count() }}</p>
+                <div class="d-flex gap-2">
+                    <a href="{{ url_for('grain_oil_detail', id=grain_oil.id) }}" class="btn btn-primary btn-sm">查看详情</a>
+                    <a href="{{ url_for('analysis', grain_oil_id=grain_oil.id) }}" class="btn btn-success btn-sm">分析预测</a>
+                    <a href="{{ url_for('edit_grain_oil', id=grain_oil.id) }}" class="btn btn-warning btn-sm">编辑</a>
+                    <form action="{{ url_for('delete_grain_oil', id=grain_oil.id) }}" method="post" style="display:inline;" onsubmit="return confirm('确定要删除该粮油品种及其所有价格记录吗？');">
+                        <button type="submit" class="btn btn-danger btn-sm">删除</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="alert alert-info" role="alert">
+    暂无粮油品种，请先添加粮油品种。
+    <a href="{{ url_for('add_grain_oil') }}" class="alert-link">立即添加</a>
+</div>
+{% endif %}
+{% endblock %}
