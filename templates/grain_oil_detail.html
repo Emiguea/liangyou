@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-12">
+        <h2>{{ grain_oil.name }} - 价格详情</h2>
+        <p class="text-muted">单位：{{ grain_oil.unit }}</p>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('add_price') }}" class="btn btn-primary">添加价格记录</a>
+            <a href="{{ url_for('analysis', grain_oil_id=grain_oil.id) }}" class="btn btn-success">分析预测</a>
+            <a href="{{ url_for('index') }}" class="btn btn-secondary">返回列表</a>
+        </div>
+    </div>
+</div>
+
+{% if prices %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>日期</th>
+                                <th>价格</th>
+                                <th>数据来源</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for price in prices %}
+                            <tr>
+                                <td>{{ price.price_date }}</td>
+                                <td>{{ price.price }}</td>
+                                <td>{{ price.source or '-' }}</td>
+                                <td>
+                                    <a href="{{ url_for('edit_price', id=price.id) }}" class="btn btn-sm btn-warning">编辑</a>
+                                    <form action="{{ url_for('delete_price', id=price.id) }}" method="post" style="display:inline;" onsubmit="return confirm('确定要删除该价格记录吗？');">
+                                        <button type="submit" class="btn btn-sm btn-danger">删除</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="alert alert-info" role="alert">
+    暂无价格记录，请先添加价格记录。
+    <a href="{{ url_for('add_price') }}" class="alert-link">立即添加</a>
+</div>
+{% endif %}
+{% endblock %}

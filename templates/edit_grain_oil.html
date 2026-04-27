@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-12">
+        <h2>编辑粮油品种</h2>
+        <p class="text-muted">修改粮油品种信息</p>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-body">
+                <form action="{{ url_for('edit_grain_oil', id=grain_oil.id) }}" method="post">
+                    <div class="mb-3">
+                        <label for="name" class="form-label">品种名称 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="name" name="name" required value="{{ grain_oil.name }}">
+                    </div>
+                    <div class="mb-3">
+                        <label for="unit" class="form-label">计量单位 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="unit" name="unit" required value="{{ grain_oil.unit }}">
+                    </div>
+                    <div class="mb-3">
+                        <label for="description" class="form-label">描述</label>
+                        <textarea class="form-control" id="description" name="description" rows="3">{{ grain_oil.description }}</textarea>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">保存</button>
+                        <a href="{{ url_for('index') }}" class="btn btn-secondary">取消</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
