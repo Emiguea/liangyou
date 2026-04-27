@@ -5,102 +5,766 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>粮油市场价格分析与预测系统</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
     <style>
-        .sidebar {
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Microsoft YaHei', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f5f7fa;
             min-height: 100vh;
-            background-color: #f8f9fa;
         }
-        .main-content {
-            padding: 20px;
+        
+        /* 顶部导航栏 */
+        .top-navbar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 60px;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            z-index: 1030;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
         }
-        .alert-success {
-            background-color: #d4edda;
-            border-color: #c3e6cb;
-            color: #155724;
+        
+        .top-navbar .brand {
+            display: flex;
+            align-items: center;
+            color: white;
+            font-size: 20px;
+            font-weight: 600;
         }
-        .alert-error {
-            background-color: #f8d7da;
-            border-color: #f5c6cb;
-            color: #721c24;
+        
+        .top-navbar .brand i {
+            margin-right: 10px;
+            font-size: 24px;
         }
-        .card-header {
-            background-color: #007bff;
+        
+        .top-navbar .nav-links {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .top-navbar .nav-links a {
+            color: rgba(255,255,255,0.9);
+            padding: 8px 16px;
+            border-radius: 6px;
+            text-decoration: none;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .top-navbar .nav-links a:hover,
+        .top-navbar .nav-links a.active {
+            background-color: rgba(255,255,255,0.2);
             color: white;
         }
-        .table th {
-            background-color: #f8f9fa;
+        
+        /* 侧边栏 */
+        .sidebar {
+            position: fixed;
+            top: 60px;
+            left: 0;
+            width: 250px;
+            height: calc(100vh - 60px);
+            background-color: #fff;
+            border-right: 1px solid #e6e8eb;
+            overflow-y: auto;
+            z-index: 1020;
+            transition: all 0.3s;
         }
+        
+        .sidebar-menu {
+            padding: 15px 0;
+        }
+        
+        .menu-section {
+            margin-bottom: 10px;
+        }
+        
+        .menu-item {
+            position: relative;
+        }
+        
+        .menu-item > a {
+            display: flex;
+            align-items: center;
+            padding: 12px 20px;
+            color: #555;
+            text-decoration: none;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+        
+        .menu-item > a:hover {
+            background-color: #f5f7fa;
+            color: #1e3c72;
+        }
+        
+        .menu-item > a.active {
+            background-color: #eef5ff;
+            color: #1e3c72;
+            font-weight: 500;
+        }
+        
+        .menu-item > a.active::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            border-radius: 0 2px 2px 0;
+        }
+        
+        .menu-item i {
+            width: 24px;
+            font-size: 18px;
+            margin-right: 12px;
+        }
+        
+        .menu-item .menu-arrow {
+            margin-left: auto;
+            transition: transform 0.3s;
+        }
+        
+        .menu-item.expanded .menu-arrow {
+            transform: rotate(90deg);
+        }
+        
+        /* 子菜单 */
+        .submenu {
+            display: none;
+            background-color: #fafbfc;
+            border-top: 1px solid #e6e8eb;
+            border-bottom: 1px solid #e6e8eb;
+        }
+        
+        .submenu.show {
+            display: block;
+        }
+        
+        .submenu-item a {
+            display: flex;
+            align-items: center;
+            padding: 10px 20px 10px 56px;
+            color: #666;
+            text-decoration: none;
+            transition: all 0.3s;
+            font-size: 14px;
+        }
+        
+        .submenu-item a:hover {
+            background-color: #eef5ff;
+            color: #1e3c72;
+        }
+        
+        .submenu-item a.active {
+            background-color: #eef5ff;
+            color: #1e3c72;
+            font-weight: 500;
+        }
+        
+        .submenu-item a.active::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            border-radius: 0 2px 2px 0;
+        }
+        
+        .submenu-item {
+            position: relative;
+        }
+        
+        /* 底部设置菜单 */
+        .sidebar-bottom {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            border-top: 1px solid #e6e8eb;
+            background-color: #fafbfc;
+        }
+        
+        /* 主内容区 */
+        .main-wrapper {
+            margin-left: 250px;
+            margin-top: 60px;
+            padding: 25px;
+            min-height: calc(100vh - 60px);
+            transition: all 0.3s;
+        }
+        
+        .page-header {
+            margin-bottom: 25px;
+        }
+        
+        .page-header h1 {
+            font-size: 24px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        
+        .page-header .breadcrumb {
+            background: none;
+            padding: 0;
+            margin: 0;
+            font-size: 14px;
+            color: #888;
+        }
+        
+        .page-header .breadcrumb a {
+            color: #1e3c72;
+            text-decoration: none;
+        }
+        
+        /* 卡片样式 */
+        .card {
+            border: none;
+            border-radius: 10px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+            margin-bottom: 20px;
+        }
+        
+        .card-header {
+            background-color: #fff;
+            border-bottom: 1px solid #eee;
+            padding: 15px 20px;
+            border-radius: 10px 10px 0 0 !important;
+            font-weight: 600;
+            color: #333;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        
+        .card-body {
+            padding: 20px;
+        }
+        
+        /* 统计卡片 */
+        .stat-card {
+            background: linear-gradient(135deg, #fff 0%, #f8fafc 100%);
+            border: 1px solid #e6e8eb;
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+            transition: all 0.3s;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        
+        .stat-card .stat-icon {
+            width: 50px;
+            height: 50px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 15px;
+            font-size: 24px;
+        }
+        
+        .stat-card.blue .stat-icon {
+            background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
+            color: #1976d2;
+        }
+        
+        .stat-card.green .stat-icon {
+            background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
+            color: #388e3c;
+        }
+        
+        .stat-card.orange .stat-icon {
+            background: linear-gradient(135deg, #fff3e0 0%, #ffe0b2 100%);
+            color: #f57c00;
+        }
+        
+        .stat-card.red .stat-icon {
+            background: linear-gradient(135deg, #ffebee 0%, #ffcdd2 100%);
+            color: #d32f2f;
+        }
+        
+        .stat-card .stat-value {
+            font-size: 28px;
+            font-weight: 700;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        
+        .stat-card .stat-label {
+            font-size: 14px;
+            color: #888;
+        }
+        
+        .stat-card .stat-change {
+            font-size: 13px;
+            margin-top: 8px;
+        }
+        
+        .stat-card .stat-change.up {
+            color: #388e3c;
+        }
+        
+        .stat-card .stat-change.down {
+            color: #d32f2f;
+        }
+        
+        /* 图表容器 */
         .chart-container {
             width: 100%;
             height: 400px;
         }
+        
+        .chart-container-sm {
+            width: 100%;
+            height: 250px;
+        }
+        
+        /* 表格样式 */
+        .table {
+            margin-bottom: 0;
+        }
+        
+        .table th {
+            background-color: #f8fafc;
+            font-weight: 600;
+            color: #555;
+            border-bottom: 2px solid #e6e8eb;
+            padding: 12px 15px;
+        }
+        
+        .table td {
+            padding: 12px 15px;
+            vertical-align: middle;
+            color: #666;
+        }
+        
+        .table tbody tr:hover {
+            background-color: #f8fafc;
+        }
+        
+        /* 按钮样式 */
+        .btn-primary {
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            border: none;
+            padding: 8px 20px;
+            border-radius: 6px;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(30, 60, 114, 0.3);
+        }
+        
+        .btn-outline-primary {
+            border-color: #1e3c72;
+            color: #1e3c72;
+            padding: 8px 20px;
+            border-radius: 6px;
+            font-weight: 500;
+        }
+        
+        .btn-outline-primary:hover {
+            background-color: #1e3c72;
+            border-color: #1e3c72;
+        }
+        
+        /* 表单样式 */
+        .form-control, .form-select {
+            border-radius: 6px;
+            border: 1px solid #ddd;
+            padding: 10px 15px;
+            transition: all 0.3s;
+        }
+        
+        .form-control:focus, .form-select:focus {
+            border-color: #1e3c72;
+            box-shadow: 0 0 0 3px rgba(30, 60, 114, 0.1);
+        }
+        
+        .form-label {
+            font-weight: 500;
+            color: #555;
+            margin-bottom: 8px;
+        }
+        
+        /* 预警样式 */
         .anomaly-warning {
-            background-color: #fff3cd;
-            border-color: #ffecb5;
-            color: #856404;
-            padding: 15px;
-            border-radius: 5px;
+            background: linear-gradient(135deg, #fff3e0 0%, #ffe0b2 100%);
+            border-left: 4px solid #f57c00;
+            padding: 15px 20px;
+            border-radius: 6px;
             margin-bottom: 20px;
         }
+        
         .anomaly-danger {
-            background-color: #f8d7da;
-            border-color: #f5c6cb;
-            color: #721c24;
-            padding: 15px;
-            border-radius: 5px;
+            background: linear-gradient(135deg, #ffebee 0%, #ffcdd2 100%);
+            border-left: 4px solid #d32f2f;
+            padding: 15px 20px;
+            border-radius: 6px;
             margin-bottom: 20px;
         }
-        .stat-card {
-            text-align: center;
+        
+        .anomaly-success {
+            background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
+            border-left: 4px solid #388e3c;
+            padding: 15px 20px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+        
+        /* 标签样式 */
+        .badge {
+            padding: 6px 12px;
+            font-weight: 500;
+            border-radius: 20px;
+        }
+        
+        .badge-up {
+            background-color: #e8f5e9;
+            color: #388e3c;
+        }
+        
+        .badge-down {
+            background-color: #ffebee;
+            color: #d32f2f;
+        }
+        
+        .badge-warning {
+            background-color: #fff3e0;
+            color: #f57c00;
+        }
+        
+        /* 配置栏 */
+        .config-bar {
+            background-color: #fff;
+            border-radius: 10px;
             padding: 20px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+            margin-bottom: 20px;
         }
-        .stat-value {
-            font-size: 24px;
-            font-weight: bold;
-            color: #007bff;
+        
+        .config-bar .row {
+            align-items: flex-end;
         }
-        .stat-label {
-            font-size: 14px;
-            color: #6c757d;
+        
+        /* 小倍数图容器 */
+        .small-multiples {
+            display: flex;
+            gap: 20px;
+        }
+        
+        .small-multiples .chart-wrapper {
+            flex: 1;
+            background-color: #fff;
+            border-radius: 10px;
+            padding: 15px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+        }
+        
+        .small-multiples .chart-wrapper h6 {
+            font-weight: 600;
+            margin-bottom: 10px;
+            color: #555;
+        }
+        
+        /* 底部固定栏 */
+        .bottom-fixed {
+            position: fixed;
+            bottom: 0;
+            left: 250px;
+            right: 0;
+            background-color: #fff;
+            border-top: 1px solid #e6e8eb;
+            padding: 15px 25px;
+            z-index: 1010;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+        }
+        
+        .bottom-fixed + .main-wrapper {
+            padding-bottom: 120px;
+        }
+        
+        /* 预警记录列表 */
+        .alert-record {
+            display: flex;
+            align-items: center;
+            padding: 12px 15px;
+            border-bottom: 1px solid #eee;
+            transition: all 0.3s;
+        }
+        
+        .alert-record:hover {
+            background-color: #f8fafc;
+        }
+        
+        .alert-record:last-child {
+            border-bottom: none;
+        }
+        
+        .alert-record .alert-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 12px;
+        }
+        
+        .alert-record.danger .alert-icon {
+            background-color: #ffebee;
+            color: #d32f2f;
+        }
+        
+        .alert-record.warning .alert-icon {
+            background-color: #fff3e0;
+            color: #f57c00;
+        }
+        
+        .alert-record .alert-content {
+            flex: 1;
+        }
+        
+        .alert-record .alert-title {
+            font-weight: 500;
+            color: #333;
+            margin-bottom: 2px;
+        }
+        
+        .alert-record .alert-time {
+            font-size: 12px;
+            color: #888;
+        }
+        
+        /* 页面标识 */
+        {% if active_page %}
+        .menu-item.{{ active_page }} > a,
+        .submenu-item.{{ active_page }} a {
+            background-color: #eef5ff;
+            color: #1e3c72;
+            font-weight: 500;
+        }
+        
+        .menu-item.{{ active_page }} > a::before,
+        .submenu-item.{{ active_page }} a::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            border-radius: 0 2px 2px 0;
+        }
+        {% endif %}
+        
+        /* 滚动条样式 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 3px;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a1a1a1;
         }
     </style>
 </head>
 <body>
-    <div class="container-fluid">
-        <div class="row">
-            <div class="col-md-2 sidebar">
-                <h4 class="mt-4 mb-4 text-center">粮油市场分析系统</h4>
-                <ul class="nav flex-column">
-                    <li class="nav-item">
-                        <a class="nav-link active" href="{{ url_for('index') }}">首页</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{{ url_for('add_grain_oil') }}">添加粮油品种</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="{{ url_for('add_price') }}">录入价格</a>
-                    </li>
-                </ul>
+    <!-- 顶部导航栏 -->
+    <nav class="top-navbar">
+        <div class="brand">
+            <i class="bi bi-graph-up-arrow"></i>
+            粮油市场价格分析与预测系统
+        </div>
+        <div class="nav-links">
+            <a href="{{ url_for('dashboard') }}" class="{% if active_page == 'dashboard' %}active{% endif %}">
+                <i class="bi bi-speedometer2"></i>
+                数据总览
+            </a>
+        </div>
+    </nav>
+    
+    <!-- 侧边栏 -->
+    <aside class="sidebar">
+        <div class="sidebar-menu">
+            <!-- 品种管理 -->
+            <div class="menu-section">
+                <div class="menu-item {% if active_page in ['variety_list', 'variety_add', 'variety_import'] %}expanded{% endif %}">
+                    <a onclick="toggleSubmenu(this)">
+                        <i class="bi bi-box-seam"></i>
+                        <span>品种管理</span>
+                        <i class="bi bi-chevron-right menu-arrow"></i>
+                    </a>
+                    <div class="submenu {% if active_page in ['variety_list', 'variety_add', 'variety_import'] %}show{% endif %}">
+                        <div class="submenu-item">
+                            <a href="{{ url_for('variety_list') }}" class="{% if active_page == 'variety_list' %}active{% endif %}">
+                                <i class="bi bi-list-ul"></i> 品种列表
+                            </a>
+                        </div>
+                        <div class="submenu-item">
+                            <a href="{{ url_for('add_grain_oil') }}" class="{% if active_page == 'variety_add' %}active{% endif %}">
+                                <i class="bi bi-plus-circle"></i> 添加品种
+                            </a>
+                        </div>
+                        <div class="submenu-item">
+                            <a href="{{ url_for('variety_import') }}" class="{% if active_page == 'variety_import' %}active{% endif %}">
+                                <i class="bi bi-upload"></i> 批量导入
+                            </a>
+                        </div>
+                    </div>
+                </div>
             </div>
-            <div class="col-md-10 main-content">
-                {% with messages = get_flashed_messages(with_categories=true) %}
-                    {% if messages %}
-                        {% for category, message in messages %}
-                            <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
-                                {{ message }}
-                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                            </div>
-                        {% endfor %}
-                    {% endif %}
-                {% endwith %}
-                
-                {% block content %}{% endblock %}
+            
+            <!-- 价格中心 -->
+            <div class="menu-section">
+                <div class="menu-item {% if active_page in ['price_center', 'price_query', 'price_anomaly', 'add_price'] %}expanded{% endif %}">
+                    <a onclick="toggleSubmenu(this)">
+                        <i class="bi bi-cash-stack"></i>
+                        <span>价格中心</span>
+                        <i class="bi bi-chevron-right menu-arrow"></i>
+                    </a>
+                    <div class="submenu {% if active_page in ['price_center', 'price_query', 'price_anomaly', 'add_price'] %}show{% endif %}">
+                        <div class="submenu-item">
+                            <a href="{{ url_for('price_center') }}" class="{% if active_page == 'price_center' %}active{% endif %}">
+                                <i class="bi bi-database"></i> 数据录入
+                            </a>
+                        </div>
+                        <div class="submenu-item">
+                            <a href="{{ url_for('price_query') }}" class="{% if active_page == 'price_query' %}active{% endif %}">
+                                <i class="bi bi-search"></i> 历史查询
+                            </a>
+                        </div>
+                        <div class="submenu-item">
+                            <a href="{{ url_for('price_anomaly') }}" class="{% if active_page == 'price_anomaly' %}active{% endif %}">
+                                <i class="bi bi-exclamation-triangle"></i> 异常波动
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 分析预测 -->
+            <div class="menu-section">
+                <div class="menu-item {% if active_page in ['analysis_prediction', 'trend_compare', 'price_forecast'] %}expanded{% endif %}">
+                    <a onclick="toggleSubmenu(this)">
+                        <i class="bi bi-bar-chart-line"></i>
+                        <span>分析预测</span>
+                        <i class="bi bi-chevron-right menu-arrow"></i>
+                    </a>
+                    <div class="submenu {% if active_page in ['analysis_prediction', 'trend_compare', 'price_forecast'] %}show{% endif %}">
+                        <div class="submenu-item">
+                            <a href="{{ url_for('trend_compare') }}" class="{% if active_page == 'trend_compare' %}active{% endif %}">
+                                <i class="bi bi-graph-up"></i> 走势对比
+                            </a>
+                        </div>
+                        <div class="submenu-item">
+                            <a href="{{ url_for('price_forecast') }}" class="{% if active_page == 'price_forecast' %}active{% endif %}">
+                                <i class="bi bi-crystal-ball"></i> 趋势预测
+                            </a>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
-    </div>
+        
+        <!-- 底部系统设置 -->
+        <div class="sidebar-bottom">
+            <div class="menu-item">
+                <a href="{{ url_for('system_settings') }}" class="{% if active_page == 'system_settings' %}active{% endif %}">
+                    <i class="bi bi-gear"></i>
+                    <span>系统设置</span>
+                </a>
+            </div>
+        </div>
+    </aside>
+    
+    <!-- 主内容区 -->
+    <main class="main-wrapper">
+        <!-- 消息提示 -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                        <i class="bi bi-info-circle me-2"></i>
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+        
+        {% block content %}{% endblock %}
+    </main>
     
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // 切换子菜单
+        function toggleSubmenu(element) {
+            const menuItem = element.parentElement;
+            const submenu = menuItem.querySelector('.submenu');
+            const arrow = element.querySelector('.menu-arrow');
+            
+            if (submenu.classList.contains('show')) {
+                submenu.classList.remove('show');
+                menuItem.classList.remove('expanded');
+            } else {
+                // 关闭其他打开的子菜单
+                document.querySelectorAll('.submenu.show').forEach(sm => {
+                    sm.classList.remove('show');
+                });
+                document.querySelectorAll('.menu-item.expanded').forEach(mi => {
+                    mi.classList.remove('expanded');
+                });
+                
+                submenu.classList.add('show');
+                menuItem.classList.add('expanded');
+            }
+        }
+        
+        // 页面加载时自动展开当前活动菜单
+        document.addEventListener('DOMContentLoaded', function() {
+            const activeItem = document.querySelector('.submenu-item a.active');
+            if (activeItem) {
+                const submenu = activeItem.closest('.submenu');
+                const menuItem = submenu.closest('.menu-item');
+                submenu.classList.add('show');
+                menuItem.classList.add('expanded');
+            }
+        });
+    </script>
     {% block scripts %}{% endblock %}
 </body>
 </html>
